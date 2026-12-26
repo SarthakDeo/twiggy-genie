@@ -8,7 +8,8 @@
 			"*.json",
 			"*.yaml",
 			"*.md",
-			"!**/dist"
+			"!**/dist",
+			"!**/migrations/meta"
 		]
 	}
 }
