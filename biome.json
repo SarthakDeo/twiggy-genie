@@ -9,7 +9,9 @@
 			"*.yaml",
 			"*.md",
 			"!**/dist",
-			"!**/migrations/meta"
+			"!packages/db/migrations/meta/0000_snapshot.json",
+			"!packages/db/migrations/meta/0001_snapshot.json",
+			"!packages/db/migrations/meta/_journal.json"
 		]
 	}
 }
