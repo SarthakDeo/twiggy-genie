@@ -15,6 +15,7 @@ type Sql = ReturnType<typeof postgres>;
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MCP_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const GENIE_TTL_MS = 5 * 60 * 1000;
 const EVAL_WINDOW_MS = 60 * 1000;
 const EVAL_MAX_PER_WINDOW = 60;
 
@@ -61,7 +62,7 @@ export async function resolveMcpToken(
 		SELECT user_id, expires_at
 		FROM auth_tokens
 		WHERE token_hash = ${hashToken(token)}
-			AND kind = 'mcp'
+			AND kind IN ('mcp', 'genie')
 			AND revoked_at IS NULL
 			AND expires_at > now()
 		LIMIT 1
@@ -74,6 +75,28 @@ export async function resolveMcpToken(
 		userId: record.user_id,
 		expiresAt: Math.floor(record.expires_at.getTime() / 1000),
 	};
+}
+
+export async function issueGenieToken(
+	sql: Sql,
+	userId: string,
+): Promise<string> {
+	const token = createRawToken();
+	await sql`
+		INSERT INTO auth_tokens (user_id, kind, token_hash, expires_at)
+		VALUES (${userId}, 'genie', ${hashToken(token)}, ${new Date(Date.now() + GENIE_TTL_MS)})
+	`;
+	return token;
+}
+
+export async function revokeGenieToken(sql: Sql, token: string): Promise<void> {
+	await sql`
+		UPDATE auth_tokens
+		SET revoked_at = now()
+		WHERE token_hash = ${hashToken(token)}
+			AND kind = 'genie'
+			AND revoked_at IS NULL
+	`;
 }
 
 function createRawToken(): string {

@@ -4,14 +4,19 @@
 	"type": "module",
 	"scripts": {
 		"dev": "node --watch --env-file=../../.env --import=tsx src/index.ts",
-		"build": "tsc -b"
+		"build": "tsc -b",
+		"start": "node dist/index.js"
 	},
 	"dependencies": {
+		"@ai-sdk/google": "^4.0.149",
+		"@ai-sdk/groq": "^4.0.102",
+		"@ai-sdk/mcp": "^2.0.122",
 		"@hono/node-server": "1.19.7",
 		"@modelcontextprotocol/hono": "2.0.2",
 		"@modelcontextprotocol/server": "2.6.0",
-		"@twiggy/core": "workspace:*",
 		"@twiggy/contracts": "workspace:*",
+		"@twiggy/core": "workspace:*",
+		"ai": "^7.1.20",
 		"argon2": "^0.45.3",
 		"hono": "5.0.6",
 		"postgres": "3.4.7",

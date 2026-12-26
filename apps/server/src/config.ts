@@ -6,6 +6,8 @@ export const configSchema = z
 		SESSION_SECRET: z.string().optional(),
 		LLM_PROVIDER: z.enum(["google", "gemini", "groq"]).default("google"),
 		LLM_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+		GOOGLE_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+		GROQ_MODEL: z.string().min(1).default("llama-3.1-8b-instant"),
 		GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
 		GROQ_API_KEY: z.string().optional(),
 		PUBLIC_BASE_URL: z.union([z.literal(""), z.string().url()]).optional(),

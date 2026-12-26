@@ -3,10 +3,10 @@
 	"private": true,
 	"packageManager": "pnpm@11.5.2",
 	"scripts": {
-		"dev": "pnpm --filter @twiggy/server dev",
+		"dev": "pnpm --parallel --filter @twiggy/server --filter @twiggy/web dev",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
-		"typecheck": "tsc -b",
+		"typecheck": "tsc -b && pnpm --filter @twiggy/web typecheck",
 		"test": "vitest run",
 		"db:generate": "pnpm --filter @twiggy/db db:generate",
 		"db:migrate": "pnpm --filter @twiggy/db db:migrate",

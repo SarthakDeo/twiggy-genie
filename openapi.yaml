@@ -102,9 +102,18 @@ paths:
     post:
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses: {'200': {description: Cancelled}, '409': {$ref: '#/components/responses/Error'}}
+  /api/chats:
+    get:
+      summary: Load the user's latest chat and server-owned pending confirmation state
+      security: [{session: []}]
+      responses: {'200': {description: Latest chat, messages, and pending_confirmation flag}}
+    post:
+      summary: Create a chat
+      security: [{session: []}]
+      responses: {'201': {description: New chat id and empty messages}}
   /api/chat:
     post:
-      summary: Genie turn, streamed
+      summary: Authenticated Genie turn using the server-owned chat history
       security: [{session: []}]
       requestBody:
         required: true
@@ -112,12 +121,25 @@ paths:
           application/json:
             schema:
               type: object
-              required: [message]
+              required: [chat_id, message]
               properties:
                 chat_id: {type: string, format: uuid}
                 message: {type: string, maxLength: 2000}
-                confirm_id: {type: string, format: uuid, description: Sent by the Confirm button}
-      responses: {'200': {description: 'Stream of text, tool-call, tool-result and cart parts', content: {text/event-stream: {schema: {type: string}}}}}
+      responses:
+        '200': {description: 'AI SDK UI message stream with text and MCP tool-call/result parts', content: {text/event-stream: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/chats/{id}/confirm:
+    post:
+      summary: Confirm the current preview; uses only the pending ID stored by the server
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Order result}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: tw_session}

@@ -33,9 +33,9 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 **Checkpoint 2 pm:** a full order works on the live URL. If not, fix that before anything else.
 
 ## Block 4: Genie (done by 5 pm)
-- [ ] [AI] Chat on the MCP tools, streaming, visible tool calls, live cart panel
-- [ ] [AI] Confirmation gate, one clarifying question, multi-turn edits
-- [ ] [AI] Plain, clean UI for login, profile, chat
+- [x] [AI] Chat on the MCP tools, streaming, visible tool calls, live cart panel
+- [x] [AI] Confirmation gate, one clarifying question, multi-turn edits
+- [x] [AI] Plain, clean UI for login, profile, chat
 - [ ] [YOU] Try 10 messages by hand, including "no peanuts" and "yes but make it two"
 
 ## Block 5: evals (start by 3 pm, finish by 6 pm)

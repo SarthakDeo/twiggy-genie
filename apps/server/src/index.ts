@@ -1,9 +1,12 @@
+import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createMcpHonoApp } from "@modelcontextprotocol/hono";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import postgres from "postgres";
 import { createAuthRoutes, resolveMcpToken } from "./auth-routes.js";
+import { createChatRoutes } from "./chat-routes.js";
 import { createCommerceRoutes } from "./commerce-routes.js";
 import { parseConfig } from "./config.js";
 import { createCommerceMcpServer } from "./mcp-tools.js";
@@ -29,6 +32,7 @@ const app = createMcpHonoApp({
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.route("/", createAuthRoutes(sql, config));
 app.route("/", createCommerceRoutes(sql, config));
+app.route("/", createChatRoutes(sql, config));
 app.all("/mcp", async (c: Context) => {
 	const authorization = c.req.header("authorization") ?? "";
 	const match = /^Bearer\s+([^\s]+)$/i.exec(authorization);
@@ -59,6 +63,12 @@ app.all("/mcp", async (c: Context) => {
 		},
 	});
 });
+app.use(
+	"/*",
+	serveStatic({
+		root: fileURLToPath(new URL("../../web/dist", import.meta.url)),
+	}),
+);
 app.onError((error, c) => {
 	console.error("Unhandled request error", error.message);
 	return c.json(

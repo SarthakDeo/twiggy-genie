@@ -34,7 +34,7 @@ flowchart LR
 | DB | Neon Postgres + Drizzle | Free, typed SQL, migrations |
 | Agent | Vercel AI SDK | Streaming and tool calls, swappable providers |
 | LLM | Gemini Flash / Flash-Lite, Groq as fallback | Free tiers; model id comes from env |
-| UI | React + Vite + Tailwind, served by the same service | No CORS or cross-site cookie problems |
+| UI | React + Vite + CSS, served by the same service | No CORS or cross-site cookie problems |
 | Tests | Vitest | |
 | Lint/format | Biome | One tool |
 | Hosting | Render free web service + Neon | $0 |
@@ -94,10 +94,11 @@ sequenceDiagram
 - The server stores the pending confirmation id with the chat turn in which the preview was shown.
 - `place_order` runs only if the **next user message** is an explicit yes (strict allow-list: yes, confirm, haan, place it) or the Confirm button.
 - "Yes but make it two" is an edit, not a yes.
-- The server, not the model, supplies the confirmation id and `confirm_high_value`.
+- The model never receives the confirmation id. The server reads it from chat state and serializes placement against edits.
+- The server, not the model, supplies `confirm_high_value` after an explicit yes to the preceding high-value warning.
 
 ### 4.4 Clarifying questions
-Ask only when a missing detail changes the order (for example "order food"). Stated limits are never asked again. The orchestrator allows one question per request, then picks sensibly and says what it assumed.
+Ask only when a missing detail changes the order (for example "order food"). The web Genie asks one deterministic question for a vague request, then uses the reply and saved profile without asking it again.
 
 ## 5. Guardrail layers
 | Where | Check |
@@ -128,7 +129,7 @@ A constant DB poll would stop Neon from sleeping. The free plan gives 100 CU-hou
 | GitHub Actions | CI, keep-alive | Cron timing is not exact; an external uptime pinger is safer |
 
 ## 9. Environment variables
-`DATABASE_URL`, `SESSION_SECRET`, `LLM_PROVIDER`, `LLM_MODEL`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `PUBLIC_BASE_URL`, `EVAL_ENDPOINT_ENABLED`, `SIM_SPEED`, `CLOCK_OVERRIDE` (tests only, refused when `NODE_ENV=production`).
+`DATABASE_URL`, `SESSION_SECRET`, `LLM_PROVIDER`, `LLM_MODEL`, `GOOGLE_MODEL`, `GROQ_MODEL`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `PUBLIC_BASE_URL`, `EVAL_ENDPOINT_ENABLED`, `SIM_SPEED`, `CLOCK_OVERRIDE`, `NODE_ENV`, `PORT`.
 
 ## 10. Client config (for the README)
 Cursor and similar:
