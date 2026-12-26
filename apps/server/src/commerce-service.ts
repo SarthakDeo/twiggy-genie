@@ -1220,18 +1220,18 @@ export class CommerceService {
 			if (!order) {
 				throw new AppError("NOT_FOUND", "Order not found");
 			}
+			const now = this.clock();
 			const currentStatus = await advanceOrder(
 				transaction,
 				userId,
 				orderId,
 				order,
-				this.clock(),
+				now,
 			);
 			if (currentStatus !== "PLACED" && currentStatus !== "ACCEPTED") {
 				throw new AppError("CANNOT_CANCEL", "Order can no longer be cancelled");
 			}
 
-			const now = this.clock();
 			await transaction`
 				UPDATE orders
 				SET status = 'CANCELLED'
