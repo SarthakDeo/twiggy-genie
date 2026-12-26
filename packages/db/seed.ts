@@ -1,31 +1,6 @@
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
-
-type RestaurantSeed = {
-	id: string;
-	name: string;
-	city: string;
-	cuisine: string;
-	description: string;
-	lat: number;
-	lng: number;
-	rating: number;
-	open_hours: string;
-	is_open: boolean;
-};
-
-type DishSeed = {
-	id: string;
-	restaurant_id: string;
-	name: string;
-	veg_type: "veg" | "egg" | "nonveg";
-	jain_friendly: boolean;
-	spice_level: number;
-	allergens: string[];
-	price: number;
-	prep_minutes: number;
-	rating: number;
-};
+import { dishSeedSchema, restaurantSeedSchema } from "./seed-schemas.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -33,15 +8,26 @@ if (!databaseUrl) {
 }
 
 const sql = postgres(databaseUrl);
-const restaurantRows = JSON.parse(
-	await readFile(
-		new URL("../../data/restaurants.json", import.meta.url),
-		"utf8",
-	),
-) as RestaurantSeed[];
-const dishRows = JSON.parse(
-	await readFile(new URL("../../data/dishes.json", import.meta.url), "utf8"),
-) as DishSeed[];
+const restaurantRows = restaurantSeedSchema
+	.array()
+	.parse(
+		JSON.parse(
+			await readFile(
+				new URL("../../data/restaurants.json", import.meta.url),
+				"utf8",
+			),
+		) as unknown,
+	);
+const dishRows = dishSeedSchema
+	.array()
+	.parse(
+		JSON.parse(
+			await readFile(
+				new URL("../../data/dishes.json", import.meta.url),
+				"utf8",
+			),
+		) as unknown,
+	);
 
 await sql.begin(async (tx) => {
 	await tx`TRUNCATE dishes, restaurants RESTART IDENTITY CASCADE`;

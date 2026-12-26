@@ -79,7 +79,7 @@ CREATE TABLE dishes (
   is_veg          boolean NOT NULL,
   is_jain         boolean NOT NULL DEFAULT false,
   has_egg         boolean,                   -- null = unknown
-  spice_level     smallint,                  -- map dataset scale to 0..3
+  spice_level     smallint CHECK (spice_level BETWEEN 0 AND 5),
   allergens       text[],                    -- null = unknown, '{}' = none
   prep_min        integer NOT NULL,
   rating          numeric(2,1),

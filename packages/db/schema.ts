@@ -1,9 +1,12 @@
+import { sql } from "drizzle-orm";
 import {
 	boolean,
+	check,
 	doublePrecision,
 	integer,
 	pgEnum,
 	pgTable,
+	smallint,
 	text,
 	timestamp,
 	uuid,
@@ -51,18 +54,27 @@ export const restaurants = pgTable("restaurants", {
 	isActive: boolean("is_active").notNull().default(true),
 });
 
-export const dishes = pgTable("dishes", {
-	id: text("id").primaryKey(),
-	restaurantId: text("restaurant_id").notNull(),
-	name: text("name").notNull(),
-	cuisine: text("cuisine"),
-	priceInr: integer("price_inr").notNull(),
-	isVeg: boolean("is_veg").notNull(),
-	isJain: boolean("is_jain").notNull().default(false),
-	hasEgg: boolean("has_egg"),
-	spiceLevel: integer("spice_level"),
-	allergens: text("allergens").array(),
-	prepMin: integer("prep_min").notNull(),
-	rating: doublePrecision("rating"),
-	isAvailable: boolean("is_available").notNull().default(true),
-});
+export const dishes = pgTable(
+	"dishes",
+	{
+		id: text("id").primaryKey(),
+		restaurantId: text("restaurant_id").notNull(),
+		name: text("name").notNull(),
+		cuisine: text("cuisine"),
+		priceInr: integer("price_inr").notNull(),
+		isVeg: boolean("is_veg").notNull(),
+		isJain: boolean("is_jain").notNull().default(false),
+		hasEgg: boolean("has_egg"),
+		spiceLevel: smallint("spice_level"),
+		allergens: text("allergens").array(),
+		prepMin: integer("prep_min").notNull(),
+		rating: doublePrecision("rating"),
+		isAvailable: boolean("is_available").notNull().default(true),
+	},
+	(table) => [
+		check(
+			"dishes_spice_level_range",
+			sql`${table.spiceLevel} IS NULL OR ${table.spiceLevel} BETWEEN 0 AND 5`,
+		),
+	],
+);
