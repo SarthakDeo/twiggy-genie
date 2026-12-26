@@ -1,0 +1,11 @@
+{
+	"name": "@twiggy/contracts",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "tsc -b"
+	},
+	"dependencies": {
+		"zod": "4.2.1"
+	}
+}

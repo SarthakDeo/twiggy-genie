@@ -1,0 +1,28 @@
+{
+	"name": "twiggy-genie",
+	"private": true,
+	"packageManager": "pnpm@11.5.2",
+	"scripts": {
+		"dev": "pnpm --filter @twiggy/server dev",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"typecheck": "tsc -b",
+		"test": "vitest run",
+		"db:generate": "pnpm --filter @twiggy/db db:generate",
+		"db:migrate": "pnpm --filter @twiggy/db db:migrate",
+		"db:seed": "pnpm --filter @twiggy/db db:seed",
+		"eval": "tsx evals/run.ts",
+		"build": "pnpm -r build"
+	},
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"devDependencies": {
+		"@biomejs/biome": "2.3.10",
+		"@types/node": "24.10.4",
+		"tsx": "4.21.0",
+		"typescript": "5.9.3",
+		"vitest": "4.0.16"
+	}
+}

@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild
+dangerouslyAllowAllBuilds: true
+allowBuilds:
+  esbuild: set this to true or false
+minimumReleaseAgeExclude:
+  - hono@5.0.6

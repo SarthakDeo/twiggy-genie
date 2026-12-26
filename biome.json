@@ -1,0 +1,13 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.3.10/schema.json",
+	"files": {
+		"includes": [
+			"apps/**",
+			"packages/**",
+			"evals/**",
+			"*.json",
+			"*.yaml",
+			"*.md"
+		]
+	}
+}
