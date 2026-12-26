@@ -3,6 +3,7 @@ import { createMcpHonoApp } from "@modelcontextprotocol/hono";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import * as z from "zod/v4";
+import { parseConfig } from "./config.js";
 
 const mcpHandler = createMcpHandler(() => {
 	const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
@@ -32,8 +33,8 @@ app.all("/mcp", (c: Context) =>
 	mcpHandler.fetch(c.req.raw, { parsedBody: c.get("parsedBody") }),
 );
 
-const port = Number(process.env.PORT ?? "3000");
+const config = parseConfig(process.env);
 
-serve({ fetch: app.fetch, port });
+serve({ fetch: app.fetch, port: config.PORT });
 
-console.log(`Twiggy Genie listening on http://0.0.0.0:${port}`);
+console.log(`Twiggy Genie listening on http://0.0.0.0:${config.PORT}`);
