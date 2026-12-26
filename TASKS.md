@@ -20,10 +20,10 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 
 ## Block 2: core and auth (done by 12 noon)
 - [x] [AI] `POST /api/eval/token`, hashed bearer tokens, signup, login, profile
-- [ ] [AI] Guardrails (allergen, diet, budget, ₹2,000, closed) with tests
-- [ ] [AI] Search, menu, cart, preview, transactional place
-- [ ] [AI] Lazy simulator, track, cancel
-- [ ] [AI] REST routes in openapi.yaml
+- [x] [AI] Guardrails (allergen, diet, budget, ₹2,000, closed) with tests
+- [x] [AI] Search, menu, cart, preview, transactional place
+- [x] [AI] Lazy simulator, track, cancel
+- [x] [AI] REST routes in openapi.yaml
 
 ## Block 3: MCP (done by 2 pm)
 - [ ] [AI] 8 tools with input and output schemas

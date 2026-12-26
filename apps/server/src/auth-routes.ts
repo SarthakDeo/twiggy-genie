@@ -113,7 +113,7 @@ async function issueSession(sql: Sql, userId: string): Promise<string> {
 	return token;
 }
 
-async function sessionUserId(
+export async function resolveSessionUser(
 	sql: Sql,
 	request: Request,
 ): Promise<string | null> {
@@ -293,7 +293,7 @@ export function createAuthRoutes(sql: Sql, config: AppConfig): Hono {
 	});
 
 	routes.get("/api/profile", async (c) => {
-		const userId = await sessionUserId(sql, c.req.raw);
+		const userId = await resolveSessionUser(sql, c.req.raw);
 		if (!userId) {
 			return c.json(
 				{ code: "UNAUTHORIZED", message: "Authentication required" },
@@ -315,7 +315,7 @@ export function createAuthRoutes(sql: Sql, config: AppConfig): Hono {
 	});
 
 	routes.put("/api/profile", async (c) => {
-		const userId = await sessionUserId(sql, c.req.raw);
+		const userId = await resolveSessionUser(sql, c.req.raw);
 		if (!userId) {
 			return c.json(
 				{ code: "UNAUTHORIZED", message: "Authentication required" },
@@ -354,7 +354,7 @@ export function createAuthRoutes(sql: Sql, config: AppConfig): Hono {
 	});
 
 	routes.post("/api/tokens", async (c) => {
-		const userId = await sessionUserId(sql, c.req.raw);
+		const userId = await resolveSessionUser(sql, c.req.raw);
 		if (!userId) {
 			return c.json(
 				{ code: "UNAUTHORIZED", message: "Authentication required" },
@@ -375,7 +375,7 @@ export function createAuthRoutes(sql: Sql, config: AppConfig): Hono {
 	});
 
 	routes.delete("/api/tokens/:id", async (c) => {
-		const userId = await sessionUserId(sql, c.req.raw);
+		const userId = await resolveSessionUser(sql, c.req.raw);
 		if (!userId) {
 			return c.json(
 				{ code: "UNAUTHORIZED", message: "Authentication required" },

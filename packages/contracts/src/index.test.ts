@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { evalProfileSchema, profileSchema, signupSchema } from "./index.js";
+import {
+	addToCartSchema,
+	evalProfileSchema,
+	profileSchema,
+	searchRestaurantsSchema,
+	signupSchema,
+} from "./index.js";
 
 describe("profile contracts", () => {
 	it("normalizes allergens and allows an omitted eval budget", () => {
@@ -36,5 +42,33 @@ describe("profile contracts", () => {
 		};
 
 		expect(signupSchema.safeParse(signup).success).toBe(false);
+	});
+
+	it("accepts spice filters from 0 to 5 and rejects out-of-range values", () => {
+		expect(searchRestaurantsSchema.safeParse({ spice_min: 0 }).success).toBe(
+			true,
+		);
+		expect(searchRestaurantsSchema.safeParse({ spice_max: 5 }).success).toBe(
+			true,
+		);
+		expect(searchRestaurantsSchema.safeParse({ spice_max: 6 }).success).toBe(
+			false,
+		);
+	});
+
+	it("only permits zero quantity when setting a cart item", () => {
+		expect(
+			addToCartSchema.safeParse({
+				dish_id: "D0001",
+				quantity: 0,
+				mode: "set",
+			}).success,
+		).toBe(true);
+		expect(
+			addToCartSchema.safeParse({
+				dish_id: "D0001",
+				quantity: 0,
+			}).success,
+		).toBe(false);
 	});
 });

@@ -17,7 +17,10 @@ paths:
     post:
       security: []
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Signup'}}}}
-      responses: {'201': {description: Created, sets session cookie}, '422': {$ref: '#/components/responses/Error'}}
+      responses:
+        '201': {description: Created, sets session cookie}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/auth/login:
     post:
       security: []
@@ -46,12 +49,21 @@ paths:
         - {name: max_price_inr, in: query, schema: {type: integer}}
         - {name: min_rating, in: query, schema: {type: number}}
         - {name: max_eta_min, in: query, schema: {type: integer}}
+        - {name: spice_min, in: query, schema: {type: integer, minimum: 0, maximum: 5}}
+        - {name: spice_max, in: query, schema: {type: integer, minimum: 0, maximum: 5}}
         - {name: open_now, in: query, schema: {type: boolean, default: true}}
         - {name: limit, in: query, schema: {type: integer, default: 5, maximum: 20}}
+        - {name: diet, in: query, schema: {$ref: '#/components/schemas/Diet'}}
+        - {name: exclude_allergens, in: query, description: Comma-separated allergen names, schema: {type: string}}
       responses: {'200': {description: 'Same shape as search_restaurants (SCHEMA.md)'}}
   /api/restaurants/{id}/menu:
     get:
-      parameters: [{$ref: '#/components/parameters/Id'}]
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: max_price_inr, in: query, schema: {type: integer, minimum: 0}}
+        - {name: spice_max, in: query, schema: {type: integer, minimum: 0, maximum: 5}}
+        - {name: diet, in: query, schema: {$ref: '#/components/schemas/Diet'}}
+        - {name: exclude_allergens, in: query, description: Comma-separated allergen names, schema: {type: string}}
       responses: {'200': {description: 'Same shape as get_menu'}, '404': {$ref: '#/components/responses/Error'}}
   /api/cart:
     get: {responses: {'200': {$ref: '#/components/responses/Cart'}}}
@@ -59,16 +71,29 @@ paths:
   /api/cart/items:
     post:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CartChange'}}}}
-      responses: {'200': {$ref: '#/components/responses/Cart'}, '409': {$ref: '#/components/responses/Error'}, '422': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {$ref: '#/components/responses/Cart'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/orders/preview:
     post:
       requestBody: {content: {application/json: {schema: {type: object, properties: {confirm_high_value: {type: boolean}}}}}}
-      responses: {'200': {description: 'ready or needs_high_value_confirmation'}, '409': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {description: 'ready or needs_high_value_confirmation'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/orders:
     get: {summary: Own order history, responses: {'200': {description: Orders}}}
     post:
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [confirmation_id], properties: {confirmation_id: {type: string, format: uuid}}}}}}
-      responses: {'201': {description: 'Order PLACED'}, '409': {$ref: '#/components/responses/Error'}}
+      responses:
+        '201': {description: 'Order PLACED'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/orders/{id}:
     get:
       parameters: [{$ref: '#/components/parameters/Id'}]
@@ -77,11 +102,6 @@ paths:
     post:
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses: {'200': {description: Cancelled}, '409': {$ref: '#/components/responses/Error'}}
-  /api/orders/{id}/events:
-    get:
-      summary: SSE stream of status changes
-      parameters: [{$ref: '#/components/parameters/Id'}]
-      responses: {'200': {description: 'event: status, data: {status, at}', content: {text/event-stream: {schema: {type: string}}}}}
   /api/chat:
     post:
       summary: Genie turn, streamed
