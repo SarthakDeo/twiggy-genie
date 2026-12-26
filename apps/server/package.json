@@ -3,14 +3,17 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "tsx watch src/index.ts",
+		"dev": "node --watch --env-file=../../.env --import=tsx src/index.ts",
 		"build": "tsc -b"
 	},
 	"dependencies": {
 		"@hono/node-server": "1.19.7",
 		"@modelcontextprotocol/hono": "2.0.2",
 		"@modelcontextprotocol/server": "2.6.0",
+		"@twiggy/contracts": "workspace:*",
+		"argon2": "^0.45.3",
 		"hono": "5.0.6",
+		"postgres": "3.4.7",
 		"zod": "4.2.1"
 	}
 }

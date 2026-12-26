@@ -19,7 +19,7 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 - [x] [AI] Schema, migration, seed
 
 ## Block 2: core and auth (done by 12 noon)
-- [ ] [AI] `POST /api/eval/token`, hashed bearer tokens, signup, login, profile
+- [x] [AI] `POST /api/eval/token`, hashed bearer tokens, signup, login, profile
 - [ ] [AI] Guardrails (allergen, diet, budget, ₹2,000, closed) with tests
 - [ ] [AI] Search, menu, cart, preview, transactional place
 - [ ] [AI] Lazy simulator, track, cancel
