@@ -472,6 +472,17 @@ function ChatPanel({
 		onFinish: ({ messages: finishedMessages }) => {
 			const placedOrder = getLatestPlacedOrder(finishedMessages);
 			if (placedOrder) onOrderConfirmed(placedOrder);
+			const lastMessage = finishedMessages.at(-1);
+			if (
+				lastMessage?.role === "assistant" &&
+				!lastMessage.parts.some(
+					(part) => part.type === "text" && part.text.trim().length > 0,
+				)
+			) {
+				onError(
+					"Genie finished without a reply. Your cart is refreshed; please try again.",
+				);
+			}
 			void refreshChat();
 			void onCartChange();
 		},
@@ -566,45 +577,48 @@ function ChatPanel({
 					</output>
 				)}
 			</div>
-			{preview && chat.pending_confirmation && !displayedOrder && (
-				<div className="preview-card">
-					<div className="preview-title">
-						<div>
-							<p className="eyebrow">ORDER PREVIEW</p>
-							<strong>{preview.restaurantName || "Your order"}</strong>
+			{status === "ready" &&
+				preview &&
+				chat.pending_confirmation &&
+				!displayedOrder && (
+					<div className="preview-card">
+						<div className="preview-title">
+							<div>
+								<p className="eyebrow">ORDER PREVIEW</p>
+								<strong>{preview.restaurantName || "Your order"}</strong>
+							</div>
+							<strong>{money(preview.total)}</strong>
 						</div>
-						<strong>{money(preview.total)}</strong>
+						<ul>
+							{preview.items.map((item, index) => (
+								<li key={`${item.name}-${index}`}>
+									<span>
+										{item.quantity} × {item.name}
+									</span>
+									<span>{money(item.total)}</span>
+								</li>
+							))}
+						</ul>
+						<button
+							className="primary full-width"
+							type="button"
+							disabled={confirming}
+							onClick={async () => {
+								setConfirming(true);
+								try {
+									await onConfirm();
+								} finally {
+									setConfirming(false);
+								}
+							}}
+						>
+							{confirming ? "Placing order…" : "Confirm and place order"}
+						</button>
+						<p className="fine-print">
+							Nothing is placed until you confirm this exact preview.
+						</p>
 					</div>
-					<ul>
-						{preview.items.map((item, index) => (
-							<li key={`${item.name}-${index}`}>
-								<span>
-									{item.quantity} × {item.name}
-								</span>
-								<span>{money(item.total)}</span>
-							</li>
-						))}
-					</ul>
-					<button
-						className="primary full-width"
-						type="button"
-						disabled={confirming}
-						onClick={async () => {
-							setConfirming(true);
-							try {
-								await onConfirm();
-							} finally {
-								setConfirming(false);
-							}
-						}}
-					>
-						{confirming ? "Placing order…" : "Confirm and place order"}
-					</button>
-					<p className="fine-print">
-						Nothing is placed until you confirm this exact preview.
-					</p>
-				</div>
-			)}
+				)}
 			{displayedOrder && (
 				<div className="order-success">
 					<strong>Order placed</strong>

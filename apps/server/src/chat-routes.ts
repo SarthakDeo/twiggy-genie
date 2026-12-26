@@ -568,6 +568,7 @@ export function createChatRoutes(sql: Sql, config: AppConfig): Hono {
 					"Present the full cart preview and ask for approval. Never expose or request a confirmation ID.",
 					"The server controls confirm_high_value after an explicit yes to the preceding high-value warning; that approval only creates a preview and never places the order.",
 					"For edits, use add_to_cart mode:set to change quantities, quantity:0 with mode:set to remove an item, and replace_cart:true when swapping to another restaurant.",
+					"After completing tool calls, always give the user a concise text update. When the user says “yes but make it two,” treat it only as a quantity edit, update the current cart, preview it again, and explain the result.",
 					"Respect the user's saved profile. The server enforces diet, allergens, budget, restaurant hours, and availability.",
 					"Ask no more than one clarifying question for a vague order request; if the user answers, proceed using their answer and profile.",
 					`Profile: city ${profile.city}; diet ${profile.diet}; allergens ${profile.allergens.join(", ") || "none"}; budget ₹${profile.budget_inr}.`,
@@ -576,8 +577,8 @@ export function createChatRoutes(sql: Sql, config: AppConfig): Hono {
 				tools: chatTools,
 				...(approvalTools
 					? { toolChoice: "required" as const }
-					: { stopWhen: isStepCount(6) }),
-				maxRetries: 1,
+					: { stopWhen: isStepCount(10) }),
+				maxRetries: 2,
 			});
 
 			return createUIMessageStreamResponse({
