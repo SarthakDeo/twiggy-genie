@@ -15,7 +15,7 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 - [x] [AI] Read the dataset README; fix SCHEMA.md and field mapping
 - [x] [AI] pnpm workspace, TypeScript, Biome, Vitest
 - [x] [AI] Hono `/health` and one dummy MCP tool at `/mcp`
-- [ ] [YOU] Deploy to Render now and check `/mcp` in MCP Inspector
+- [x] [YOU] Deploy to Render; direct live `/mcp` tools/list check passed
 - [x] [AI] Schema, migration, seed
 
 ## Block 2: core and auth (done by 12 noon)

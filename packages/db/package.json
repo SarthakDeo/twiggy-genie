@@ -6,7 +6,8 @@
 		"build": "tsc -b",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
-		"db:seed": "tsx seed.ts"
+		"db:seed": "tsx seed.ts",
+		"db:verify-seed": "tsx verify-seed.ts"
 	},
 	"dependencies": {
 		"drizzle-orm": "0.45.1",

@@ -1,20 +1,27 @@
 {
-	"version": "7",
-	"dialect": "postgresql",
-	"entries": [
-		{
-			"idx": 0,
-			"version": "7",
-			"when": 1798263150404,
-			"tag": "0000_parallel_outlaw_kid",
-			"breakpoints": true
-		},
-		{
-			"idx": 1,
-			"version": "7",
-			"when": 1798278395229,
-			"tag": "0001_wandering_sunset_bain",
-			"breakpoints": true
-		}
-	]
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798263150404,
+      "tag": "0000_parallel_outlaw_kid",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798278395229,
+      "tag": "0001_wandering_sunset_bain",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798278544410,
+      "tag": "0002_confused_squadron_sinister",
+      "breakpoints": true
+    }
+  ]
 }
