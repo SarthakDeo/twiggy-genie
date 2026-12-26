@@ -53,6 +53,29 @@ export async function resolveTokenUser(
 	return record?.user_id ?? null;
 }
 
+export async function resolveMcpToken(
+	sql: Sql,
+	token: string,
+): Promise<{ userId: string; expiresAt: number } | null> {
+	const [record] = await sql<{ user_id: string; expires_at: Date }[]>`
+		SELECT user_id, expires_at
+		FROM auth_tokens
+		WHERE token_hash = ${hashToken(token)}
+			AND kind = 'mcp'
+			AND revoked_at IS NULL
+			AND expires_at > now()
+		LIMIT 1
+	`;
+
+	if (!record) {
+		return null;
+	}
+	return {
+		userId: record.user_id,
+		expiresAt: Math.floor(record.expires_at.getTime() / 1000),
+	};
+}
+
 function createRawToken(): string {
 	return randomBytes(32).toString("base64url");
 }

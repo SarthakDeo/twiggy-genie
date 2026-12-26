@@ -167,6 +167,8 @@ CREATE INDEX ON messages (chat_id, id);
 ```
 
 ## 2. MCP tools
+`POST /mcp` requires an `Authorization: Bearer <token>` header containing an active MCP token. Missing, invalid, revoked, or expired tokens receive HTTP 401; each request is bound to the token owner's user ID.
+
 Common types:
 ```ts
 type Diet = "veg" | "jain" | "eggetarian" | "nonveg";

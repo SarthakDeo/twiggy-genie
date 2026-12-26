@@ -980,7 +980,7 @@ export class CommerceService {
 			return {
 				status: "ready" as const,
 				confirmation_id: confirmation.id,
-				expires_at: confirmation.expires_at,
+				expires_at: confirmation.expires_at.toISOString(),
 				cart: {
 					cart_id: validated.cart.id,
 					version: validated.cart.version,
@@ -1128,7 +1128,7 @@ export class CommerceService {
 				order_id: order.id,
 				status: "PLACED" as const,
 				total_inr: order.total_inr,
-				eta_at: order.eta_at,
+				eta_at: order.eta_at.toISOString(),
 			};
 		});
 	}

@@ -95,7 +95,7 @@ export function createCommerceRoutes(
 	const routes = new Hono<ApiEnvironment>();
 	const commerce = new CommerceService(sql, config);
 
-	routes.use("*", async (c, next) => {
+	routes.use("/api/*", async (c, next) => {
 		const userId = await resolveSessionUser(sql, c.req.raw);
 		if (!userId) {
 			return c.json(

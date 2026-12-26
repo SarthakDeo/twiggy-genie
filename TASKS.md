@@ -26,8 +26,8 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 - [x] [AI] REST routes in openapi.yaml
 
 ## Block 3: MCP (done by 2 pm)
-- [ ] [AI] 8 tools with input and output schemas
-- [ ] [AI] Full-order integration test and adversarial guardrail tests
+- [x] [AI] 8 tools with input and output schemas
+- [x] [AI] Full-order integration test and adversarial guardrail tests
 - [ ] [YOU] Redeploy; place a real order from Claude Desktop or Cursor
 
 **Checkpoint 2 pm:** a full order works on the live URL. If not, fix that before anything else.
