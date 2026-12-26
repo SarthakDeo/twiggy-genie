@@ -10,6 +10,7 @@
 		"@hono/node-server": "1.19.7",
 		"@modelcontextprotocol/hono": "2.0.2",
 		"@modelcontextprotocol/server": "2.6.0",
+		"@twiggy/core": "workspace:*",
 		"@twiggy/contracts": "workspace:*",
 		"argon2": "^0.45.3",
 		"hono": "5.0.6",

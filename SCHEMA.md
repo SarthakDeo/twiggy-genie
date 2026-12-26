@@ -11,7 +11,7 @@ The dataset README is authoritative. Restaurant and dish seed fields are:
 
 Map `cuisine` to `cuisines = [cuisine]`, `open_hours` to `opens_at` and `closes_at`,
 `is_open` to `is_active`, `veg_type` to `is_veg` and `has_egg`
-(`egg` means `has_egg=true`; `nonveg` means `has_egg=false`), `jain_friendly` to `is_jain`,
+(`egg` means `has_egg=true`; `veg` and `nonveg` mean `has_egg=false`), `jain_friendly` to `is_jain`,
 `price` to `price_inr`, and `prep_minutes` to `prep_min`. Preserve dataset spice levels
 as integers from 0 through 5; no 0-3 remapping is required.
 
