@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	isContextlessEditRequest,
 	isExplicitApproval,
 	isVagueFoodRequest,
 	sanitizePreviewOutput,
@@ -16,7 +17,14 @@ describe("Genie confirmation and clarification rules", () => {
 	it("recognizes a vague food request without classifying a constrained request as vague", () => {
 		expect(isVagueFoodRequest("Order food")).toBe(true);
 		expect(isVagueFoodRequest("Can I get dinner?")).toBe(true);
+		expect(isVagueFoodRequest("something nice")).toBe(true);
 		expect(isVagueFoodRequest("Find a mild veg dinner under ₹500")).toBe(false);
+	});
+
+	it("asks for context before applying an edit to a new chat", () => {
+		expect(isContextlessEditRequest("make it two")).toBe(true);
+		expect(isContextlessEditRequest("remove that")).toBe(true);
+		expect(isContextlessEditRequest("find a paneer dish")).toBe(false);
 	});
 
 	it("does not expose the server-held confirmation id in chat output", () => {

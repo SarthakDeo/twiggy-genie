@@ -22,6 +22,13 @@
       "when": 1798278544410,
       "tag": "0002_confused_squadron_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798310488832,
+      "tag": "0003_thankful_omega_sentinel",
+      "breakpoints": true
     }
   ]
 }

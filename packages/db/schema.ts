@@ -275,3 +275,13 @@ export const messages = pgTable(
 		index("messages_chat_id_idx").on(table.chatId, table.id),
 	],
 );
+
+export const evalUsage = pgTable("eval_usage", {
+	chatId: uuid("chat_id")
+		.primaryKey()
+		.references(() => chats.id, { onDelete: "cascade" }),
+	usage: jsonb("usage").notNull(),
+	recordedAt: timestamp("recorded_at", { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+});

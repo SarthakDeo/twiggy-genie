@@ -121,7 +121,18 @@ export function isVagueFoodRequest(message: string): boolean {
 		.replace(/[’']/g, "'")
 		.replace(/\s+/g, " ")
 		.trim();
-	return /^(?:(?:please )?(?:i want|i'd like|can i get|could i get|order|get|find|suggest)(?: me)? )?(?:some )?(?:food|something(?: to eat)?|a meal|dinner|lunch|breakfast)(?: please)?$/.test(
+	return /^(?:(?:please )?(?:i want|i'd like|can i get|could i get|order|get|find|suggest)(?: me)? )?(?:some )?(?:food|something(?: to eat| [a-z]+)?|a meal|dinner|lunch|breakfast)(?: please)?$/.test(
+		normalized,
+	);
+}
+
+export function isContextlessEditRequest(message: string): boolean {
+	const normalized = message
+		.toLowerCase()
+		.replace(/[.!?]+$/, "")
+		.replace(/\s+/g, " ")
+		.trim();
+	return /^(?:please )?(?:make|change|set|add|remove|delete|swap|replace)\s+(?:it|that|this)(?:\s+(?:(?:to|with|for)\s+)?[\w -]+)?$/.test(
 		normalized,
 	);
 }
@@ -393,7 +404,9 @@ export function createChatRoutes(sql: Sql, config: AppConfig): Hono {
 		}
 
 		const originalMessages = await loadMessages(sql, chatId);
-		const vagueRequest = isVagueFoodRequest(message);
+		const vagueRequest =
+			originalMessages.length === 0 &&
+			(isVagueFoodRequest(message) || isContextlessEditRequest(message));
 		const highValueApproval =
 			!chat.pending_confirmation_id &&
 			latestHighValueTotal(originalMessages) !== null &&
@@ -496,11 +509,13 @@ export function createChatRoutes(sql: Sql, config: AppConfig): Hono {
 					diet: string;
 					allergens: string[];
 					budget_inr: number;
+					is_eval: boolean;
 				}[]
 			>`
-				SELECT city, diet, allergens, budget_inr
-				FROM profiles
-				WHERE user_id = ${userId}
+				SELECT p.city, p.diet, p.allergens, p.budget_inr, u.is_eval
+				FROM profiles p
+				JOIN users u ON u.id = p.user_id
+				WHERE p.user_id = ${userId}
 				LIMIT 1
 			`;
 			if (!profile) {
@@ -563,6 +578,9 @@ export function createChatRoutes(sql: Sql, config: AppConfig): Hono {
 				system: [
 					"You are Twiggy Genie, a concise food-ordering assistant.",
 					"Use the provided MCP tools for restaurant search, menus, cart changes, previews, and order status. Never invent dishes, prices, availability, restaurant descriptions, or order results.",
+					"If a search returns no matching restaurants or dishes, do not repeat an equivalent search. Tell the user no safe option matched and ask which constraint they would like to relax.",
+					"When the user asks to get or order food and a safe match exists, choose a suitable option, add it to the cart, and preview it instead of only listing search results. For browsing or recommendation requests, do not add items unless asked.",
+					"Use structured diet and allergen filters for profile restrictions. Use the exact-text query only for a named dish or restaurant; do not use broad terms like cuisine, lunch, or light as exact-text queries. If a search is empty, retry once without optional text or rating filters while preserving all profile restrictions and explicit price, time, and spice constraints.",
 					"Never claim an order was placed unless the place_order tool output confirms it.",
 					"Only place an order when the user explicitly says yes to the current preview or presses Confirm. An edit such as “yes but make it two” is not approval; update the cart and make a fresh preview.",
 					"Present the full cart preview and ask for approval. Never expose or request a confirmation ID.",
@@ -579,6 +597,29 @@ export function createChatRoutes(sql: Sql, config: AppConfig): Hono {
 					? { toolChoice: "required" as const }
 					: { stopWhen: isStepCount(10) }),
 				maxRetries: 2,
+				streamRetries: 1,
+				onFinish: async ({ usage, steps }) => {
+					if (!profile.is_eval) return;
+					const snapshot = {
+						configured_provider: config.LLM_PROVIDER,
+						configured_model: config.LLM_MODEL,
+						input_tokens: usage.inputTokens ?? 0,
+						output_tokens: usage.outputTokens ?? 0,
+						total_tokens: usage.totalTokens ?? 0,
+						steps: steps.map((step) => ({
+							model: step.response.modelId,
+							input_tokens: step.usage.inputTokens ?? 0,
+							output_tokens: step.usage.outputTokens ?? 0,
+							total_tokens: step.usage.totalTokens ?? 0,
+						})),
+					};
+					await sql`
+						INSERT INTO eval_usage (chat_id, usage)
+						VALUES (${chatId}, ${sql.json(snapshot)})
+						ON CONFLICT (chat_id)
+						DO UPDATE SET usage = EXCLUDED.usage, recorded_at = now()
+					`;
+				},
 			});
 
 			return createUIMessageStreamResponse({

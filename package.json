@@ -6,12 +6,13 @@
 		"dev": "pnpm --parallel --filter @twiggy/server --filter @twiggy/web dev",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
-		"typecheck": "tsc -b && pnpm --filter @twiggy/web typecheck",
+		"typecheck": "tsc -b && pnpm --filter @twiggy/web typecheck && pnpm eval:typecheck",
+		"eval:typecheck": "tsc --noEmit -p evals/tsconfig.json",
 		"test": "vitest run",
 		"db:generate": "pnpm --filter @twiggy/db db:generate",
 		"db:migrate": "pnpm --filter @twiggy/db db:migrate",
 		"db:seed": "pnpm --filter @twiggy/db db:seed",
-		"eval": "tsx evals/run.ts",
+		"eval": "node --env-file=.env --import=tsx evals/run.ts",
 		"build": "pnpm -r build"
 	},
 	"workspaces": [
@@ -21,8 +22,10 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.3.10",
 		"@types/node": "24.10.4",
+		"postgres": "3.4.7",
 		"tsx": "4.21.0",
 		"typescript": "5.9.3",
-		"vitest": "4.0.16"
+		"vitest": "4.0.16",
+		"zod": "4.2.1"
 	}
 }
