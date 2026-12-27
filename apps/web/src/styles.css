@@ -563,10 +563,10 @@ select:focus {
 }
 
 .preview-card {
-	margin: 0 18px 14px;
-	padding: 15px;
+	margin: 0 12px 8px;
+	padding: 9px 12px;
 	border: 1px solid #b9d9c4;
-	border-radius: 14px;
+	border-radius: 12px;
 	background: #f4faf5;
 }
 
@@ -584,22 +584,27 @@ select:focus {
 }
 
 .preview-title .eyebrow {
-	margin-bottom: 4px;
+	margin-bottom: 2px;
 }
 
 .preview-card ul {
 	display: grid;
-	gap: 7px;
-	margin: 12px 0;
-	padding: 12px 0;
+	gap: 4px;
+	margin: 6px 0;
+	padding: 6px 0;
 	border-top: 1px solid #e2eee5;
 	border-bottom: 1px solid #e2eee5;
 	list-style: none;
 	font-size: 12px;
 }
 
+.preview-card .primary {
+	min-height: 36px;
+	padding: 6px 12px;
+}
+
 .fine-print {
-	margin: 9px 0 0;
+	margin: 4px 0 0;
 	color: var(--muted);
 	font-size: 10px;
 	text-align: center;
