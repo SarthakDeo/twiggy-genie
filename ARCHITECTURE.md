@@ -60,7 +60,7 @@ twiggy-genie/
 │  └─ contracts/      # Zod schemas
 ├─ evals/             # runner, judge, intents, results/
 ├─ data/              # restaurant/dish dataset and intents
-└─ docs: README.md, PRD.md, ARCHITECTURE.md, SCHEMA.md, openapi.yaml, AGENTS.md, TASKS.md
+└─ docs: README.md, ARCHITECTURE.md, SCHEMA.md, openapi.yaml.
 ```
 
 ## 4. Data flows
@@ -142,4 +142,3 @@ Claude Desktop, via the `mcp-remote` bridge:
 {"mcpServers":{"twiggy":{"command":"npx","args":["-y","mcp-remote",
  "https://twiggy-genie-x6wj.onrender.com/mcp","--header","Authorization: Bearer <YOUR_TEST_TOKEN>"]}}}
 ```
-See README.md for local setup, complete client configuration, and test-token commands.
