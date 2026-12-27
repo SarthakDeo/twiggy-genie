@@ -1,5 +1,5 @@
 # Plan: submit Sunday 27 December before 10 pm
-Times are your local time. **Target submission is 8 pm**; 8 to 10 pm is emergency buffer only.
+Times are your local time. **Target submission is before 10 pm.**
 Where this file and PRD.md differ on scope, this file wins.
 
 Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
@@ -48,12 +48,13 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 - [x] [AI] Voice input and output with browser speech APIs
 - [ ] [YOU] Test it on the live site in Chrome
 
-## Block 7: ship (7 to 8 pm, feature freeze)
-- [ ] [AI] README (setup, test token, client configs, evals, limits), ARCHITECTURE.md
+## Block 7: ship (before 10 pm, feature freeze)
+- [x] [AI] README (setup, test token, client configs, evals, limits), ARCHITECTURE.md
 - [ ] [YOU] Set up an external uptime ping on `/health` every 10 minutes
-- [ ] [YOU] Smoke test: eval token, then a full order on the live URL
-- [ ] [YOU] Check the repo is public and contains no secrets
-- [ ] [YOU] **Submit by 8 pm**
+- [x] [AI] Live smoke test: `/health`, eval token, 8 MCP tools, 401 auth, guardrail traps, full order, fake/reused confirmations, signup/login/chat/Confirm
+- [ ] [AI] Verify Render serves the final commit and Confirm updates the live-order panel
+- [x] [AI] Check the repo is public and scan tracked files/history for credentials; `.env` was never committed
+- [ ] [YOU] **Submit before 10 pm**
 
 ## Cut in this order if late
 1. Voice bonus

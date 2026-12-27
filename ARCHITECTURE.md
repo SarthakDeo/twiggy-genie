@@ -19,46 +19,47 @@ flowchart LR
     SIM --> C
   end
   C --> DB[(Neon Postgres)]
-  G --> L[LLM: Gemini, Groq fallback]
+  G --> L[LLM: configured Google/Groq primary and fallback]
 ```
 
-**Rule:** all business logic and guardrails live in `packages/core`. REST and MCP are thin adapters, so they cannot disagree.
+**Rule:** `packages/core` owns shared guardrail decisions; `commerce-service.ts` owns persistence and orchestration. REST and MCP both call that service.
 
 ## 2. Stack
 | Layer | Choice | Why |
 |---|---|---|
 | Language | TypeScript (strict), Node 22, pnpm workspaces | One language, shared types |
 | HTTP | Hono | Small, streams well |
-| MCP | Official SDK **v2**: `@modelcontextprotocol/server`, `/client`, `/node` | Current stable line |
+| MCP | MCP SDK v2 server + Hono adapter; Vercel AI SDK MCP client | Streamable HTTP |
 | Validation | Zod 4 | Required by SDK v2; one schema for REST and MCP |
-| DB | Neon Postgres + Drizzle | Free, typed SQL, migrations |
+| DB | Neon Postgres + Drizzle | Typed SQL and migrations |
 | Agent | Vercel AI SDK | Streaming and tool calls, swappable providers |
-| LLM | Gemini Flash / Flash-Lite, Groq as fallback | Free tiers; model id comes from env |
+| LLM | Google Gemini default, with Groq fallback; either provider can be primary | Provider and model IDs come from env |
 | UI | React + Vite + CSS, served by the same service | No CORS or cross-site cookie problems |
 | Tests | Vitest | |
 | Lint/format | Biome | One tool |
-| Hosting | Render free web service + Neon | $0 |
-| CI | GitHub Actions | |
+| Hosting | Render web service + Neon | Live URL is documented in README.md |
 
-Pin exact versions in the lockfile. Do not copy SDK v1 examples (`@modelcontextprotocol/sdk`); that is the maintenance line.
+Pin exact versions in the lockfile. The MCP server uses SDK v2 packages; the web Genie uses the Vercel AI SDK MCP client.
 
 ## 3. Folder structure
 ```
 twiggy-genie/
 ├─ apps/
 │  ├─ server/src/
-│  │  ├─ index.ts
-│  │  ├─ http/        # REST routes, auth, eval token, SSE
-│  │  ├─ mcp/         # server factory, bearer auth, tools/*.ts
-│  │  ├─ genie/       # orchestrator, prompt, confirm-gate, mcp-client
-│  │  └─ simulator/
-│  └─ web/src/        # chat, cart panel, tool trace, profile, login
+│  │  ├─ index.ts             # Hono app, /health, /mcp, static web
+│  │  ├─ auth-routes.ts       # eval token, signup, login, MCP token
+│  │  ├─ commerce-routes.ts   # REST commerce API
+│  │  ├─ commerce-service.ts  # shared commerce and order simulator
+│  │  ├─ mcp-tools.ts         # eight MCP tools
+│  │  ├─ chat-routes.ts       # streamed Genie turns and confirmation gate
+│  │  └─ config.ts
+│  └─ web/src/                # React chat, cart, order, profile, voice
 ├─ packages/
 │  ├─ core/src/       # guardrails/, search/, cart/, orders/, eta.ts, errors.ts
 │  ├─ db/             # schema.ts, migrations/, seed.ts
 │  └─ contracts/      # Zod schemas
-├─ evals/             # run.ts, intents mapping, results/
-├─ data/              # dataset
+├─ evals/             # runner, judge, intents, results/
+├─ data/              # restaurant/dish dataset and intents
 └─ docs: README.md, PRD.md, ARCHITECTURE.md, SCHEMA.md, openapi.yaml, AGENTS.md, TASKS.md
 ```
 
@@ -67,10 +68,10 @@ twiggy-genie/
 ### 4.1 MCP request
 1. Client sends `POST /mcp` with `Authorization: Bearer <token>`.
 2. Middleware hashes the token, loads the user, else 401.
-3. `createMcpHandler(factory)` builds a fresh server for this user. The default stateless legacy mode also serves 2025-era clients.
-4. The tool calls `core`; the result returns as `structuredContent` plus a short text summary.
+3. The bearer middleware resolves the user and supplies that identity to a fresh per-request MCP server.
+4. The tool calls the shared commerce service and core guardrails; the result returns as `structuredContent` plus a short text summary.
 
-`user_id` comes **only** from the token, never from tool arguments. No session state is kept; carts and confirmations are in Postgres.
+`user_id` comes **only** from the token, never from tool arguments. The `/mcp` endpoint uses Streamable HTTP; carts and confirmations are persisted in Postgres.
 
 ### 4.2 Ordering
 ```mermaid
@@ -113,33 +114,32 @@ Ask only when a missing detail changes the order (for example "order food"). The
 **Fail closed:** unknown allergen or diet data means blocked for users with that restriction.
 
 ## 6. ETA
-`eta_min = prep_min + ceil(haversine_km / 20 * 60)`, with 20 km/h configurable. Cart ETA uses the slowest item. Without coordinates, use the city centre (mean of that city's restaurants). Replace with the dataset's rule if its README gives one.
+`eta_min = prep_min + ceil(haversine_km / 20 * 60)`, using 20 km/h. Cart ETA uses the slowest item. Without coordinates, use the city centre (mean of that city's restaurants), consistent with the dataset's ETA rule.
 
 ## 7. Simulator (and why it is lazy)
-At placement, store the due time of every transition. Status is advanced from those timestamps on any read. A ticker runs **only while active orders exist**, to push SSE updates. `SIM_SPEED` compresses time for demos.
+At placement, store due times for each transition. Status advances from those timestamps when the order is read through REST or `track_order`; the web client polls the latest order every 10 seconds until it reaches a terminal state. `SIM_SPEED` scales the transition delays.
 
-A constant DB poll would stop Neon from sleeping. The free plan gives 100 CU-hours a month, and 0.25 CU running all month is about 180. For the same reason `/health` must not query the database.
+`/health` is a liveness check and does not query the database.
 
 ## 8. Deployment and third parties
 | Service | Use | Catch |
 |---|---|---|
-| Render | App | Sleeps after 15 idle minutes; wake takes about a minute. Ping `/health` every 10 minutes during grading. 750 free hours cover one service. |
+| Render | App | Idle services can cold-start; no uptime pinger is part of the application. |
 | Neon | Postgres | 1 project, watch CU-hours |
-| Gemini / Groq | LLM | Free limits vary by model and account. Check your console. Free Gemini prompts may be used by Google, so use test data only. |
-| GitHub Actions | CI, keep-alive | Cron timing is not exact; an external uptime pinger is safer |
+| Gemini / Groq | LLM | Provider availability and quotas vary. Requests leave the app for the configured provider; use test data. |
 
 ## 9. Environment variables
-`DATABASE_URL`, `SESSION_SECRET`, `LLM_PROVIDER`, `LLM_MODEL`, `GOOGLE_MODEL`, `GROQ_MODEL`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `PUBLIC_BASE_URL`, `EVAL_ENDPOINT_ENABLED`, `SIM_SPEED`, `CLOCK_OVERRIDE`, `NODE_ENV`, `PORT`.
+`DATABASE_URL`, `SESSION_SECRET` (accepted but currently unused), `LLM_PROVIDER`, `LLM_MODEL`, `GOOGLE_MODEL`, `GROQ_MODEL`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `PUBLIC_BASE_URL`, `EVAL_ENDPOINT_ENABLED`, `SIM_SPEED`, `CLOCK_OVERRIDE`, `NODE_ENV`, `PORT`.
 
 ## 10. Client config (for the README)
 Cursor and similar:
 ```json
-{"mcpServers":{"twiggy":{"url":"https://YOUR-APP.onrender.com/mcp",
- "headers":{"Authorization":"Bearer YOUR_TOKEN"}}}}
+{"mcpServers":{"twiggy":{"url":"https://twiggy-genie-x6wj.onrender.com/mcp",
+ "headers":{"Authorization":"Bearer <YOUR_TEST_TOKEN>"}}}}
 ```
 Claude Desktop, via the `mcp-remote` bridge:
 ```json
 {"mcpServers":{"twiggy":{"command":"npx","args":["-y","mcp-remote",
- "https://YOUR-APP.onrender.com/mcp","--header","Authorization: Bearer YOUR_TOKEN"]}}}
+ "https://twiggy-genie-x6wj.onrender.com/mcp","--header","Authorization: Bearer <YOUR_TEST_TOKEN>"]}}}
 ```
-Test both early.
+See README.md for local setup, complete client configuration, and test-token commands.

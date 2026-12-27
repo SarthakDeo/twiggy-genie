@@ -1,7 +1,38 @@
 openapi: 3.1.0
-info: {title: Twiggy Commerce API, version: 1.0.0}
-security: [{session: []}, {bearer: []}]
+info: {title: Twiggy Genie API, version: 1.0.0}
+servers:
+  - {url: https://twiggy-genie-x6wj.onrender.com, description: Live service}
+  - {url: http://localhost:3000, description: Local API}
 paths:
+  /mcp:
+    post:
+      summary: MCP Streamable HTTP endpoint
+      description: >-
+        Bearer-authenticated JSON-RPC endpoint. `tools/list` returns
+        search_restaurants, get_menu, add_to_cart, view_cart, preview_order,
+        place_order, track_order, and cancel_order. Use `tools/call` to invoke a tool.
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc: {type: string, const: '2.0'}
+                id: {oneOf: [{type: string}, {type: integer}]}
+                method: {type: string, description: MCP JSON-RPC method}
+                params: {type: object}
+              additionalProperties: true
+      responses:
+        '200':
+          description: JSON-RPC response; may be returned as JSON or event stream
+          content:
+            application/json: {schema: {type: object}}
+            text/event-stream: {schema: {type: string}}
+        '202': {description: Accepted notification}
+        '401': {$ref: '#/components/responses/Error'}
   /health:
     get: {security: [], summary: Liveness (no DB query), responses: {'200': {description: OK}}}
   /api/eval/token:
@@ -11,6 +42,7 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EvalProfile'}}}}
       responses:
         '200': {description: Token, content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}}}}}}
+        '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
   /api/auth/signup:
@@ -25,22 +57,45 @@ paths:
     post:
       security: []
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Credentials'}}}}
-      responses: {'200': {description: Sets session cookie}, '401': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {description: Sets session cookie}
+        '401': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/auth/logout:
     post: {responses: {'204': {description: Logged out}}}
   /api/profile:
-    get: {responses: {'200': {description: Profile, content: {application/json: {schema: {$ref: '#/components/schemas/Profile'}}}}}}
+    get:
+      security: [{session: []}]
+      responses:
+        '200': {description: Profile, content: {application/json: {schema: {$ref: '#/components/schemas/Profile'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
     put:
+      security: [{session: []}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Profile'}}}}
-      responses: {'200': {description: Saved}, '422': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {description: Saved}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/tokens:
-    post: {summary: Create MCP token (shown once), responses: {'201': {description: '{ id, token, expires_at }'}}}
+    post:
+      security: [{session: []}]
+      summary: Create MCP token (shown once)
+      responses:
+        '201': {description: '{ id, token, expires_at }'}
+        '401': {$ref: '#/components/responses/Error'}
   /api/tokens/{id}:
     delete:
+      security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/Id'}]
-      responses: {'204': {description: Revoked}, '404': {$ref: '#/components/responses/Error'}}
+      responses:
+        '204': {description: Revoked}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /api/restaurants:
     get:
+      security: [{session: []}]
       summary: Search
       parameters:
         - {name: q, in: query, schema: {type: string}}
@@ -55,21 +110,38 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 5, maximum: 20}}
         - {name: diet, in: query, schema: {$ref: '#/components/schemas/Diet'}}
         - {name: exclude_allergens, in: query, description: Comma-separated allergen names, schema: {type: string}}
-      responses: {'200': {description: 'Same shape as search_restaurants (SCHEMA.md)'}}
+      responses:
+        '200': {description: 'Same shape as search_restaurants (SCHEMA.md)'}
+        '401': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/restaurants/{id}/menu:
     get:
+      security: [{session: []}]
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {name: max_price_inr, in: query, schema: {type: integer, minimum: 0}}
         - {name: spice_max, in: query, schema: {type: integer, minimum: 0, maximum: 5}}
         - {name: diet, in: query, schema: {$ref: '#/components/schemas/Diet'}}
         - {name: exclude_allergens, in: query, description: Comma-separated allergen names, schema: {type: string}}
-      responses: {'200': {description: 'Same shape as get_menu'}, '404': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {description: 'Same shape as get_menu'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/cart:
-    get: {responses: {'200': {$ref: '#/components/responses/Cart'}}}
-    delete: {responses: {'204': {description: Cleared}}}
+    get:
+      security: [{session: []}]
+      responses:
+        '200': {$ref: '#/components/responses/Cart'}
+        '401': {$ref: '#/components/responses/Error'}
+    delete:
+      security: [{session: []}]
+      responses:
+        '204': {description: Cleared}
+        '401': {$ref: '#/components/responses/Error'}
   /api/cart/items:
     post:
+      security: [{session: []}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CartChange'}}}}
       responses:
         '200': {$ref: '#/components/responses/Cart'}
@@ -79,6 +151,7 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
   /api/orders/preview:
     post:
+      security: [{session: []}]
       requestBody: {content: {application/json: {schema: {type: object, properties: {confirm_high_value: {type: boolean}}}}}}
       responses:
         '200': {description: 'ready or needs_high_value_confirmation'}
@@ -86,8 +159,14 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
   /api/orders:
-    get: {summary: Own order history, responses: {'200': {description: Orders}}}
+    get:
+      security: [{session: []}]
+      summary: Own order history
+      responses:
+        '200': {description: Orders}
+        '401': {$ref: '#/components/responses/Error'}
     post:
+      security: [{session: []}]
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [confirmation_id], properties: {confirmation_id: {type: string, format: uuid}}}}}}
       responses:
         '201': {description: 'Order PLACED'}
@@ -96,21 +175,34 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
   /api/orders/{id}:
     get:
+      security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/Id'}]
-      responses: {'200': {description: Status and timeline}, '404': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {description: Status and timeline}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /api/orders/{id}/cancel:
     post:
+      security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/Id'}]
-      responses: {'200': {description: Cancelled}, '409': {$ref: '#/components/responses/Error'}}
+      responses:
+        '200': {description: Cancelled}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /api/chats:
     get:
       summary: Load the user's latest chat and server-owned pending confirmation state
       security: [{session: []}]
-      responses: {'200': {description: Latest chat, messages, and pending_confirmation flag}}
+      responses:
+        '200': {description: Latest chat, messages, and pending_confirmation flag}
+        '401': {$ref: '#/components/responses/Error'}
     post:
       summary: Create a chat
       security: [{session: []}]
-      responses: {'201': {description: New chat id and empty messages}}
+      responses:
+        '201': {description: New chat id and empty messages}
+        '401': {$ref: '#/components/responses/Error'}
   /api/chat:
     post:
       summary: Authenticated Genie turn using the server-owned chat history
@@ -140,6 +232,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: tw_session}
@@ -188,17 +281,38 @@ components:
         dish_id: {type: string}
         quantity: {type: integer, minimum: 0, maximum: 50}
         mode: {type: string, enum: [add, set], default: add}
-        max_total_inr: {type: integer}
+        max_total_inr: {type: integer, minimum: 1}
         replace_cart: {type: boolean}
         diet: {$ref: '#/components/schemas/Diet'}
         exclude_allergens: {type: array, items: {type: string}}
     CartView:
       type: object
+      required: [cart_id, version, restaurant, items, total_inr, budget_cap_inr, eta_min]
       properties:
-        cart_id: {type: string}
+        cart_id: {type: string, format: uuid}
         version: {type: integer}
-        restaurant: {type: [object, 'null']}
-        items: {type: array, items: {type: object}}
+        restaurant:
+          oneOf:
+            - type: object
+              required: [id, name, is_open]
+              properties:
+                id: {type: string}
+                name: {type: string}
+                is_open: {type: boolean}
+            - type: 'null'
+        items:
+          type: array
+          items:
+            type: object
+            required: [dish_id, name, quantity, unit_price_inr, line_total_inr, spice_level, allergens]
+            properties:
+              dish_id: {type: string}
+              name: {type: string}
+              quantity: {type: integer}
+              unit_price_inr: {type: integer}
+              line_total_inr: {type: integer}
+              spice_level: {type: [integer, 'null'], minimum: 0, maximum: 5}
+              allergens: {type: array, items: {type: string}}
         total_inr: {type: integer}
         budget_cap_inr: {type: integer}
         eta_min: {type: [integer, 'null']}

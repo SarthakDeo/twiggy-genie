@@ -484,10 +484,7 @@ function GenieApp({
 				`/api/chats/${chat.id}/confirm`,
 				{ method: "POST", body: "{}" },
 			);
-			setOrder(placed);
-			setChat((current) =>
-				current ? { ...current, pending_confirmation: false } : current,
-			);
+			handleOrderConfirmed(placed);
 			setNotice({ kind: "success", text: "Your order is confirmed." });
 			await refreshCart();
 		} catch (cause) {

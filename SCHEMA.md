@@ -63,7 +63,7 @@ CREATE TABLE restaurants (
   lat         double precision NOT NULL,
   lng         double precision NOT NULL,
   cuisines    text[] NOT NULL,
-  rating      numeric(2,1),
+  rating      double precision,
   description text,                          -- untrusted, never sent to an LLM
   opens_at    time,
   closes_at   time,                          -- may be past midnight
@@ -82,7 +82,7 @@ CREATE TABLE dishes (
   spice_level     smallint CHECK (spice_level BETWEEN 0 AND 5),
   allergens       text[],                    -- null = unknown, '{}' = none
   prep_min        integer NOT NULL,
-  rating          numeric(2,1),
+  rating          double precision,
   is_available    boolean NOT NULL DEFAULT true
 );
 
@@ -98,8 +98,8 @@ CREATE TABLE carts (
 );
 
 CREATE TABLE cart_items (
-  cart_id  uuid REFERENCES carts ON DELETE CASCADE,
-  dish_id  text REFERENCES dishes,
+  cart_id  uuid NOT NULL REFERENCES carts ON DELETE CASCADE,
+  dish_id  text NOT NULL REFERENCES dishes,
   quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 50),
   PRIMARY KEY (cart_id, dish_id)
 );
@@ -128,8 +128,8 @@ CREATE TABLE orders (
 );
 
 CREATE TABLE order_items (
-  order_id       uuid REFERENCES orders ON DELETE CASCADE,
-  dish_id        text REFERENCES dishes,
+  order_id       uuid NOT NULL REFERENCES orders ON DELETE CASCADE,
+  dish_id        text NOT NULL REFERENCES dishes,
   name           text NOT NULL,
   unit_price_inr integer NOT NULL,
   quantity       integer NOT NULL,
@@ -158,6 +158,12 @@ CREATE TABLE messages (
   role       text NOT NULL CHECK (role IN ('user','assistant','tool')),
   content    jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE eval_usage (
+  chat_id     uuid PRIMARY KEY REFERENCES chats ON DELETE CASCADE,
+  usage       jsonb NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX ON restaurants (city);
