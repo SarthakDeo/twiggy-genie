@@ -51,6 +51,15 @@ const emptyCart: Cart = {
 	eta_min: null,
 };
 
+const quickQuestions = [
+	"Suggest something spicy under ₹300",
+	"What can I get in 30 minutes?",
+	"Show the top-rated restaurants open now",
+	"What's in my cart?",
+	"Where is my order?",
+	"Cancel my latest order",
+];
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
 	const response = await fetch(url, {
 		...init,
@@ -280,6 +289,30 @@ function GenieApp({
 	const [chat, setChat] = useState<ChatRecord | null>(null);
 	const [cart, setCart] = useState<Cart>(emptyCart);
 	const [order, setOrder] = useState<Record<string, unknown> | null>(null);
+	const [liveOrder, setLiveOrder] = useState<Record<string, unknown> | null>(
+		null,
+	);
+	const reportError = useCallback(
+		(text: string) => setNotice({ kind: "error", text }),
+		[],
+	);
+	const handleOrderConfirmed = useCallback((value: Record<string, unknown>) => {
+		setOrder(value);
+		setLiveOrder(value);
+		setChat((current) =>
+			current ? { ...current, pending_confirmation: false } : current,
+		);
+	}, []);
+	const handleNewRequest = useCallback(() => setOrder(null), []);
+	const handleOrderStatusUpdate = useCallback(
+		(value: Record<string, unknown>) => {
+			setLiveOrder(value);
+			setOrder((current) =>
+				current?.order_id === value.order_id ? value : current,
+			);
+		},
+		[],
+	);
 
 	const refreshCart = useCallback(async () => {
 		try {
@@ -308,6 +341,78 @@ function GenieApp({
 	useEffect(() => {
 		void Promise.all([loadChat(), refreshCart()]);
 	}, [loadChat, refreshCart]);
+
+	useEffect(() => {
+		let active = true;
+		const loadLatestOrder = async () => {
+			try {
+				const orders =
+					await request<Array<Record<string, unknown>>>("/api/orders");
+				const orderId = orders[0]?.order_id;
+				if (typeof orderId !== "string") return;
+				const latest = await request<Record<string, unknown>>(
+					`/api/orders/${orderId}`,
+				);
+				if (active) setLiveOrder(latest);
+			} catch (cause) {
+				if (active) {
+					reportError(
+						cause instanceof Error
+							? `Order status could not be loaded: ${cause.message}`
+							: "Order status could not be loaded.",
+					);
+				}
+			}
+		};
+		void loadLatestOrder();
+		return () => {
+			active = false;
+		};
+	}, [reportError]);
+
+	useEffect(() => {
+		const orderId =
+			typeof liveOrder?.order_id === "string" ? liveOrder.order_id : null;
+		const orderStatus =
+			typeof liveOrder?.status === "string" ? liveOrder.status : null;
+		if (
+			!orderId ||
+			orderStatus === "DELIVERED" ||
+			orderStatus === "CANCELLED"
+		) {
+			return;
+		}
+
+		let active = true;
+		const refreshOrderStatus = async () => {
+			try {
+				const updated = await request<Record<string, unknown>>(
+					`/api/orders/${orderId}`,
+				);
+				if (active) handleOrderStatusUpdate(updated);
+			} catch (cause) {
+				if (active) {
+					reportError(
+						cause instanceof Error
+							? `Order status could not be refreshed: ${cause.message}`
+							: "Order status could not be refreshed.",
+					);
+				}
+			}
+		};
+		const interval = window.setInterval(() => {
+			void refreshOrderStatus();
+		}, 10_000);
+		return () => {
+			active = false;
+			window.clearInterval(interval);
+		};
+	}, [
+		liveOrder?.order_id,
+		liveOrder?.status,
+		handleOrderStatusUpdate,
+		reportError,
+	]);
 
 	async function logout() {
 		await request("/api/auth/logout", { method: "POST" });
@@ -399,20 +504,20 @@ function GenieApp({
 				<div className="workspace">
 					<ChatPanel
 						chat={chat}
+						cart={cart}
+						liveOrder={liveOrder}
 						onChatUpdate={setChat}
 						onCartChange={refreshCart}
-						onError={(text) => setNotice({ kind: "error", text })}
-						onOrderConfirmed={(value) => {
-							setOrder(value);
-							setChat((current) =>
-								current ? { ...current, pending_confirmation: false } : current,
-							);
-						}}
-						onNewRequest={() => setOrder(null)}
+						onError={reportError}
+						onOrderConfirmed={handleOrderConfirmed}
+						onNewRequest={handleNewRequest}
 						order={order}
 						onConfirm={confirmOrder}
 					/>
-					<CartPanel cart={cart} order={order} />
+					<aside className="order-sidebar">
+						<CartPanel cart={cart} />
+						<LiveOrderPanel order={liveOrder} />
+					</aside>
 				</div>
 			) : (
 				<div className="loading">Opening your chat…</div>
@@ -423,6 +528,8 @@ function GenieApp({
 
 function ChatPanel({
 	chat,
+	cart,
+	liveOrder,
 	onChatUpdate,
 	onCartChange,
 	onError,
@@ -432,6 +539,8 @@ function ChatPanel({
 	onConfirm,
 }: {
 	chat: ChatRecord;
+	cart: Cart;
+	liveOrder: Record<string, unknown> | null;
 	onChatUpdate: (chat: ChatRecord) => void;
 	onCartChange: () => Promise<void>;
 	onError: (message: string) => void;
@@ -441,6 +550,10 @@ function ChatPanel({
 	onConfirm: () => Promise<void>;
 }) {
 	const [input, setInput] = useState("");
+	const [showNewMessages, setShowNewMessages] = useState(false);
+	const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+	const conversationRef = useRef<HTMLDivElement>(null);
+	const autoScroll = useRef(true);
 	const refreshChat = useCallback(async () => {
 		try {
 			const updated = await request<ChatRecord>("/api/chats");
@@ -510,13 +623,32 @@ function ChatPanel({
 	const displayedOrder = order ?? getLatestPlacedOrder(messages);
 	const [confirming, setConfirming] = useState(false);
 
+	useEffect(() => {
+		if (messages.length === 0) return;
+		if (autoScroll.current) {
+			const conversation = conversationRef.current;
+			conversation?.scrollTo({
+				top: conversation.scrollHeight,
+				behavior: "auto",
+			});
+			setShowNewMessages(false);
+		} else {
+			setShowNewMessages(true);
+		}
+	}, [messages]);
+
+	function sendPrompt(text: string) {
+		if (status !== "ready") return;
+		setInput("");
+		onNewRequest();
+		void sendMessage({ text });
+	}
+
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const text = input.trim();
 		if (!text || status !== "ready") return;
-		setInput("");
-		onNewRequest();
-		void sendMessage({ text });
+		sendPrompt(text);
 	}
 
 	return (
@@ -532,13 +664,27 @@ function ChatPanel({
 					</button>
 				)}
 			</div>
-			<div className="conversation" aria-live="polite">
+			<div
+				className="conversation"
+				aria-live="polite"
+				ref={conversationRef}
+				onScroll={(event) => {
+					const conversation = event.currentTarget;
+					const nearBottom =
+						conversation.scrollHeight -
+							conversation.scrollTop -
+							conversation.clientHeight <
+						72;
+					autoScroll.current = nearBottom;
+					if (nearBottom) setShowNewMessages(false);
+				}}
+			>
 				{messages.length === 0 && (
 					<div className="empty-chat">
 						<div className="sparkle">✦</div>
 						<strong>Tell me what you're craving.</strong>
 						<span>
-							Try “Find a mild veg dinner under ₹500” or “Order food”.
+							Try a quick question below or tell me what you're craving.
 						</span>
 					</div>
 				)}
@@ -575,6 +721,22 @@ function ChatPanel({
 						<span />
 						Genie is checking the menu…
 					</output>
+				)}
+				{showNewMessages && (
+					<button
+						className="new-messages-button"
+						type="button"
+						onClick={() => {
+							autoScroll.current = true;
+							setShowNewMessages(false);
+							conversationRef.current?.scrollTo({
+								top: conversationRef.current.scrollHeight,
+								behavior: "smooth",
+							});
+						}}
+					>
+						New messages
+					</button>
 				)}
 			</div>
 			{status === "ready" &&
@@ -629,23 +791,77 @@ function ChatPanel({
 					</span>
 				</div>
 			)}
-			<form className="composer" onSubmit={submit}>
-				<input
-					value={input}
-					onChange={(event) => setInput(event.target.value)}
-					placeholder="Ask for a dish, cuisine or change…"
-					aria-label="Message Genie"
-					disabled={status !== "ready"}
-					maxLength={2000}
-				/>
+			<div className="chat-controls">
 				<button
-					className="primary send-button"
-					type="submit"
-					disabled={status !== "ready" || !input.trim()}
+					className="mobile-order-bar"
+					type="button"
+					onClick={() => setMobileDetailsOpen(true)}
 				>
-					Send
+					<span>
+						<strong>Cart · {cart.items.length}</strong>
+						<span>{money(cart.total_inr)}</span>
+					</span>
+					<strong>
+						{typeof liveOrder?.status === "string"
+							? `Order ${liveOrder.status}`
+							: "View order details"}
+					</strong>
 				</button>
-			</form>
+				<div className="quick-questions">
+					{quickQuestions.map((question) => (
+						<button
+							className="quick-question"
+							key={question}
+							type="button"
+							disabled={status !== "ready"}
+							onClick={() => sendPrompt(question)}
+						>
+							{question}
+						</button>
+					))}
+				</div>
+				<form className="composer" onSubmit={submit}>
+					<input
+						value={input}
+						onChange={(event) => setInput(event.target.value)}
+						placeholder="Ask for a dish, cuisine or change…"
+						aria-label="Message Genie"
+						disabled={status !== "ready"}
+						maxLength={2000}
+					/>
+					<button
+						className="primary send-button"
+						type="submit"
+						disabled={status !== "ready" || !input.trim()}
+					>
+						Send
+					</button>
+				</form>
+			</div>
+			{mobileDetailsOpen && (
+				<div className="mobile-details-backdrop">
+					<section
+						className="mobile-details"
+						role="dialog"
+						aria-modal="true"
+						aria-label="Cart and live order details"
+					>
+						<div className="mobile-details-heading">
+							<h2>Order details</h2>
+							<button
+								className="text-button"
+								type="button"
+								onClick={() => setMobileDetailsOpen(false)}
+								aria-label="Close order details"
+							>
+								Close
+							</button>
+						</div>
+						<CartPanel cart={cart} />
+						<LiveOrderPanel order={liveOrder} />
+					</section>
+				</div>
+			)}
 		</section>
 	);
 }
@@ -768,13 +984,7 @@ function getLatestPlacedOrder(
 	return null;
 }
 
-function CartPanel({
-	cart,
-	order,
-}: {
-	cart: Cart;
-	order: Record<string, unknown> | null;
-}) {
+function CartPanel({ cart }: { cart: Cart }) {
 	return (
 		<aside className="cart-panel panel">
 			<div className="panel-heading">
@@ -821,13 +1031,30 @@ function CartPanel({
 					<span>Genie will add dishes here as you decide.</span>
 				</div>
 			)}
-			{order && typeof order.status === "string" && (
-				<div className="cart-order-status">
-					<span>Latest order</span>
-					<strong>{order.status}</strong>
-				</div>
-			)}
 		</aside>
+	);
+}
+
+function LiveOrderPanel({ order }: { order: Record<string, unknown> | null }) {
+	return (
+		<section className="live-order-panel panel">
+			<p className="eyebrow">LIVE ORDER</p>
+			<strong className="live-order-status">
+				{typeof order?.status === "string" ? order.status : "No active order"}
+			</strong>
+			{typeof order?.order_id === "string" && (
+				<span className="live-order-id">Order {order.order_id}</span>
+			)}
+			{typeof order?.eta_at === "string" && (
+				<span className="live-order-eta">
+					ETA{" "}
+					{new Date(order.eta_at).toLocaleTimeString([], {
+						hour: "numeric",
+						minute: "2-digit",
+					})}
+				</span>
+			)}
+		</section>
 	);
 }
 
