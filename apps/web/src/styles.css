@@ -555,7 +555,32 @@ select:focus {
 
 .composer input {
 	min-height: 46px;
+	min-width: 0;
+	flex: 1;
 	border-radius: 12px;
+}
+
+.voice-control {
+	display: grid;
+	width: 42px;
+	min-width: 42px;
+	min-height: 42px;
+	padding: 6px;
+	place-items: center;
+	font-size: 15px;
+}
+
+.speaker-toggle.is-active {
+	border-color: #b9d9c4;
+	background: var(--mint);
+	color: var(--green-dark);
+}
+
+.voice-notice {
+	display: block;
+	color: var(--muted);
+	font-size: 10px;
+	line-height: 1.4;
 }
 
 .send-button {

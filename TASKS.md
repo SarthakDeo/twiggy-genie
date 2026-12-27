@@ -45,7 +45,7 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 - [x] [AI] Put the real results in the README
 
 ## Block 6: bonus (6 to 7 pm, only if Blocks 1-5 are done)
-- [ ] [AI] Voice input and output with browser speech APIs
+- [x] [AI] Voice input and output with browser speech APIs
 - [ ] [YOU] Test it on the live site in Chrome
 
 ## Block 7: ship (7 to 8 pm, feature freeze)

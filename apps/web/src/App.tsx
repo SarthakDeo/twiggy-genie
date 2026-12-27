@@ -43,6 +43,42 @@ type Cart = {
 
 type Notice = { kind: "error" | "success"; text: string };
 
+type SpeechRecognitionAlternativeLike = {
+	transcript: string;
+	confidence?: number;
+};
+
+type SpeechRecognitionResultLike =
+	ArrayLike<SpeechRecognitionAlternativeLike> & {
+		isFinal: boolean;
+	};
+
+type SpeechRecognitionEventLike = {
+	results: ArrayLike<SpeechRecognitionResultLike>;
+};
+
+type SpeechRecognitionErrorLike = { error: string };
+
+type SpeechRecognitionLike = {
+	lang: string;
+	continuous: boolean;
+	interimResults: boolean;
+	maxAlternatives: number;
+	onstart: (() => void) | null;
+	onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+	onerror: ((event: SpeechRecognitionErrorLike) => void) | null;
+	onend: (() => void) | null;
+	start: () => void;
+	stop: () => void;
+	abort: () => void;
+};
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+type SpeechRecognitionWindow = Window & {
+	SpeechRecognition?: SpeechRecognitionConstructor;
+	webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
+
 const emptyCart: Cart = {
 	restaurant: null,
 	items: [],
@@ -59,6 +95,18 @@ const quickQuestions = [
 	"Where is my order?",
 	"Cancel my latest order",
 ];
+
+// Mirrors server approval phrases only to gate low-confidence voice transcripts.
+const spokenApprovalPhrases = new Set([
+	"yes",
+	"yes please",
+	"yes, please",
+	"yes place the order",
+	"yes, place the order",
+	"confirm",
+	"haan",
+	"place it",
+]);
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
 	const response = await fetch(url, {
@@ -93,6 +141,15 @@ function money(value: number): string {
 		currency: "INR",
 		maximumFractionDigits: 0,
 	}).format(value);
+}
+
+function isApprovalPhrase(text: string): boolean {
+	const normalized = text
+		.trim()
+		.toLowerCase()
+		.replace(/[.!?]+$/, "")
+		.replace(/\s+/g, " ");
+	return spokenApprovalPhrases.has(normalized);
 }
 
 function App() {
@@ -552,8 +609,17 @@ function ChatPanel({
 	const [input, setInput] = useState("");
 	const [showNewMessages, setShowNewMessages] = useState(false);
 	const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+	const [isListening, setIsListening] = useState(false);
+	const [speakerEnabled, setSpeakerEnabled] = useState(false);
+	const [unclearVoiceApproval, setUnclearVoiceApproval] = useState(false);
+	const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
 	const conversationRef = useRef<HTMLDivElement>(null);
 	const autoScroll = useRef(true);
+	const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+	const receivedVoiceResult = useRef(false);
+	const recognitionFailed = useRef(false);
+	const speakerEnabledRef = useRef(speakerEnabled);
+	speakerEnabledRef.current = speakerEnabled;
 	const refreshChat = useCallback(async () => {
 		try {
 			const updated = await request<ChatRecord>("/api/chats");
@@ -585,6 +651,25 @@ function ChatPanel({
 		onFinish: ({ messages: finishedMessages }) => {
 			const placedOrder = getLatestPlacedOrder(finishedMessages);
 			if (placedOrder) onOrderConfirmed(placedOrder);
+			const latestAssistant = finishedMessages.at(-1);
+			if (speakerEnabledRef.current && latestAssistant?.role === "assistant") {
+				const reply = latestAssistant.parts
+					.filter((part) => part.type === "text")
+					.map((part) => (part.type === "text" ? part.text : ""))
+					.join("\n")
+					.trim();
+				if (
+					reply &&
+					typeof window !== "undefined" &&
+					"speechSynthesis" in window &&
+					typeof SpeechSynthesisUtterance !== "undefined"
+				) {
+					const utterance = new SpeechSynthesisUtterance(reply);
+					utterance.lang = "en-IN";
+					window.speechSynthesis.cancel();
+					window.speechSynthesis.speak(utterance);
+				}
+			}
 			const lastMessage = finishedMessages.at(-1);
 			if (
 				lastMessage?.role === "assistant" &&
@@ -637,8 +722,19 @@ function ChatPanel({
 		}
 	}, [messages]);
 
+	useEffect(
+		() => () => {
+			recognitionRef.current?.abort();
+			window.speechSynthesis?.cancel();
+		},
+		[],
+	);
+
 	function sendPrompt(text: string) {
 		if (status !== "ready") return;
+		window.speechSynthesis?.cancel();
+		setUnclearVoiceApproval(false);
+		setVoiceNotice(null);
 		setInput("");
 		onNewRequest();
 		void sendMessage({ text });
@@ -647,8 +743,131 @@ function ChatPanel({
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const text = input.trim();
-		if (!text || status !== "ready") return;
+		if (!text || status !== "ready" || isListening || unclearVoiceApproval) {
+			return;
+		}
 		sendPrompt(text);
+	}
+
+	function toggleVoiceInput() {
+		if (isListening) {
+			recognitionRef.current?.stop();
+			return;
+		}
+
+		window.speechSynthesis?.cancel();
+		const speechWindow = window as SpeechRecognitionWindow;
+		const SpeechRecognition =
+			speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+		if (!SpeechRecognition) {
+			setVoiceNotice("Voice input isn't supported here. You can type instead.");
+			return;
+		}
+
+		let recognition: SpeechRecognitionLike;
+		try {
+			recognition = new SpeechRecognition();
+		} catch {
+			setVoiceNotice("Voice input couldn't start. You can type instead.");
+			return;
+		}
+
+		receivedVoiceResult.current = false;
+		recognitionFailed.current = false;
+		recognition.lang = "en-IN";
+		recognition.continuous = false;
+		recognition.interimResults = false;
+		recognition.maxAlternatives = 1;
+		recognition.onstart = () => {
+			setIsListening(true);
+			setVoiceNotice("Listening…");
+		};
+		recognition.onresult = (event) => {
+			const finalResults: SpeechRecognitionResultLike[] = [];
+			for (let index = 0; index < event.results.length; index += 1) {
+				const result = event.results[index];
+				if (result?.isFinal) finalResults.push(result);
+			}
+			const alternatives = finalResults
+				.map((result) => result[0])
+				.filter(
+					(alternative): alternative is SpeechRecognitionAlternativeLike =>
+						alternative !== undefined,
+				);
+			const transcript = alternatives
+				.map((alternative) => alternative.transcript)
+				.join(" ")
+				.replace(/\s+/g, " ")
+				.trim();
+			if (!transcript) return;
+
+			receivedVoiceResult.current = true;
+			const confidences = alternatives
+				.map((alternative) => alternative.confidence)
+				.filter(
+					(confidence): confidence is number =>
+						typeof confidence === "number" && Number.isFinite(confidence),
+				);
+			const confidence =
+				confidences.length === alternatives.length
+					? Math.min(...confidences)
+					: null;
+			const needsReview =
+				isApprovalPhrase(transcript) &&
+				(confidence === null || confidence < 0.8);
+			setInput(transcript);
+			setUnclearVoiceApproval(needsReview);
+			setVoiceNotice(
+				needsReview
+					? "Approval audio was unclear. Type it yourself before sending."
+					: "Transcript ready to review before sending.",
+			);
+		};
+		recognition.onerror = (event) => {
+			recognitionFailed.current = true;
+			setIsListening(false);
+			setVoiceNotice(
+				event.error === "not-allowed" || event.error === "service-not-allowed"
+					? "Microphone permission denied. You can still type."
+					: event.error === "no-speech"
+						? "No speech heard. You can type instead."
+						: "Voice input failed. You can type instead.",
+			);
+		};
+		recognition.onend = () => {
+			setIsListening(false);
+			if (!receivedVoiceResult.current && !recognitionFailed.current) {
+				setVoiceNotice("No speech heard. You can type instead.");
+			}
+			if (recognitionRef.current === recognition) {
+				recognitionRef.current = null;
+			}
+		};
+		recognitionRef.current = recognition;
+		try {
+			recognition.start();
+		} catch (cause) {
+			recognitionRef.current = null;
+			setIsListening(false);
+			setVoiceNotice(
+				cause instanceof DOMException && cause.name === "NotAllowedError"
+					? "Microphone permission denied. You can still type."
+					: "Voice input couldn't start. You can type instead.",
+			);
+		}
+	}
+
+	function toggleSpeaker() {
+		if (
+			!("speechSynthesis" in window) ||
+			typeof SpeechSynthesisUtterance === "undefined"
+		) {
+			setVoiceNotice("Read aloud isn't supported here. You can still chat.");
+			return;
+		}
+		if (speakerEnabled) window.speechSynthesis.cancel();
+		setSpeakerEnabled(!speakerEnabled);
+		setVoiceNotice(null);
 	}
 
 	return (
@@ -823,20 +1042,61 @@ function ChatPanel({
 				<form className="composer" onSubmit={submit}>
 					<input
 						value={input}
-						onChange={(event) => setInput(event.target.value)}
+						onChange={(event) => {
+							const value = event.target.value;
+							setInput(value);
+							if (unclearVoiceApproval && !isApprovalPhrase(value)) {
+								setUnclearVoiceApproval(false);
+								setVoiceNotice("Transcript edited. Review it before sending.");
+							}
+						}}
 						placeholder="Ask for a dish, cuisine or change…"
 						aria-label="Message Genie"
 						disabled={status !== "ready"}
 						maxLength={2000}
 					/>
 					<button
+						className="secondary voice-control"
+						type="button"
+						aria-label={isListening ? "Stop voice input" : "Start voice input"}
+						title={isListening ? "Stop voice input" : "Start voice input"}
+						disabled={status !== "ready"}
+						onClick={toggleVoiceInput}
+					>
+						{isListening ? "■" : "🎙"}
+					</button>
+					<button
+						className={`secondary voice-control speaker-toggle${speakerEnabled ? " is-active" : ""}`}
+						type="button"
+						aria-label={
+							speakerEnabled ? "Turn off read aloud" : "Turn on read aloud"
+						}
+						aria-pressed={speakerEnabled}
+						title={
+							speakerEnabled ? "Turn off read aloud" : "Turn on read aloud"
+						}
+						onClick={toggleSpeaker}
+					>
+						{speakerEnabled ? "🔊" : "🔈"}
+					</button>
+					<button
 						className="primary send-button"
 						type="submit"
-						disabled={status !== "ready" || !input.trim()}
+						disabled={
+							status !== "ready" ||
+							isListening ||
+							unclearVoiceApproval ||
+							!input.trim()
+						}
 					>
 						Send
 					</button>
 				</form>
+				{voiceNotice && (
+					<output className="voice-notice" aria-live="polite">
+						{voiceNotice}
+					</output>
+				)}
 			</div>
 			{mobileDetailsOpen && (
 				<div className="mobile-details-backdrop">

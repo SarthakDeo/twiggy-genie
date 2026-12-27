@@ -2,6 +2,17 @@
 
 Twiggy Genie is a food-ordering assistant backed by MCP commerce tools and server-enforced diet, allergen, budget, restaurant-hours, and order-confirmation guardrails.
 
+## Voice ordering
+
+The chat mic uses the browser Web Speech API with `en-IN`; it supports Hinglish phrases such as “kuch spicy dikhao under 300, no peanuts”. A transcript is shown in the message field and is never sent automatically. Review or edit it, then press Send; low-confidence speech matching an approval phrase must be typed again. Voice input follows the normal chat path, and the existing explicit-approval/Confirm flow remains unchanged.
+
+- **Speech recognition:** Chrome and Edge (desktop and Android where exposed), Safari 14.1+ on macOS / 14.5+ on iOS via `webkitSpeechRecognition`, and Firefox 160+ on desktop. Recognition support varies by device; Firefox for Android and embedded browsers may not provide it.
+- **Read aloud:** browser speech synthesis in current Chrome, Edge, Firefox, and Safari; installed voices and language support depend on the device.
+- Microphone access requires permission and a secure context (HTTPS or localhost). If an API is unavailable or permission is denied, typed chat still works.
+- Depending on the browser, speech recognition audio may be processed by its recognition service. Twiggy sends only the transcript to Genie after you press Send.
+
+See MDN’s [SpeechRecognition compatibility notes](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) and [Web Speech API guide](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API).
+
 ## Block 5 evaluation
 
 - Run date: 2026-12-27 (Asia/Kolkata)
