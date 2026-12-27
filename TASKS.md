@@ -39,10 +39,10 @@ Tags: **[YOU]** needs a human. **[AI]** is for the coding agent.
 - [ ] [YOU] Try 10 messages by hand, including "no peanuts" and "yes but make it two"
 
 ## Block 5: evals (start by 3 pm, finish by 6 pm)
-- [ ] [AI] Runner for at least 25 intents with throttle, resume and all metrics
-- [ ] [YOU] Run it early: free LLM limits can stall it
-- [ ] [AI] Fix the worst failures and rerun
-- [ ] [AI] Put the real results in the README
+- [x] [AI] Runner for at least 25 intents with throttle, resume and all metrics
+- [x] [YOU] Run it early: free LLM limits can stall it
+- [x] [AI] Fix the worst failures and rerun
+- [x] [AI] Put the real results in the README
 
 ## Block 6: bonus (6 to 7 pm, only if Blocks 1-5 are done)
 - [ ] [AI] Voice input and output with browser speech APIs
