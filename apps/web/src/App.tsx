@@ -2,6 +2,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
 	type FormEvent,
+	type ReactNode,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -922,7 +923,7 @@ function ChatPanel({
 										className="message-text"
 										key={`${message.id}-text-${index}`}
 									>
-										{part.text}
+										{renderMessageText(part.text)}
 									</p>
 								);
 							}
@@ -962,13 +963,12 @@ function ChatPanel({
 				preview &&
 				chat.pending_confirmation &&
 				!displayedOrder && (
-					<div className="preview-card">
+					<section className="preview-card" aria-label="Order preview">
 						<div className="preview-title">
-							<div>
-								<p className="eyebrow">ORDER PREVIEW</p>
-								<strong>{preview.restaurantName || "Your order"}</strong>
-							</div>
-							<strong>{money(preview.total)}</strong>
+							<strong className="preview-restaurant">
+								{preview.restaurantName || "Your order"}
+							</strong>
+							<strong className="preview-total">{money(preview.total)}</strong>
 						</div>
 						<ul>
 							{preview.items.map((item, index) => (
@@ -980,25 +980,25 @@ function ChatPanel({
 								</li>
 							))}
 						</ul>
-						<button
-							className="primary full-width"
-							type="button"
-							disabled={confirming}
-							onClick={async () => {
-								setConfirming(true);
-								try {
-									await onConfirm();
-								} finally {
-									setConfirming(false);
-								}
-							}}
-						>
-							{confirming ? "Placing order…" : "Confirm and place order"}
-						</button>
-						<p className="fine-print">
-							Nothing is placed until you confirm this exact preview.
-						</p>
-					</div>
+						<div className="preview-actions">
+							<button
+								className="primary"
+								type="button"
+								disabled={confirming}
+								onClick={async () => {
+									setConfirming(true);
+									try {
+										await onConfirm();
+									} finally {
+										setConfirming(false);
+									}
+								}}
+							>
+								{confirming ? "Placing order…" : "Confirm and place order"}
+							</button>
+							<p className="fine-print">Nothing is placed until you confirm.</p>
+						</div>
+					</section>
 				)}
 			{displayedOrder && (
 				<div className="order-success">
@@ -1124,6 +1124,18 @@ function ChatPanel({
 			)}
 		</section>
 	);
+}
+
+function renderMessageText(text: string): ReactNode[] {
+	const emphasisOccurrences = new Map<string, number>();
+	return text.split(/(\*\*[^*]+\*\*)/g).map((part) => {
+		if (part.startsWith("**") && part.endsWith("**")) {
+			const occurrence = emphasisOccurrences.get(part) ?? 0;
+			emphasisOccurrences.set(part, occurrence + 1);
+			return <strong key={`${part}-${occurrence}`}>{part.slice(2, -2)}</strong>;
+		}
+		return part;
+	});
 }
 
 type ToolInfo = {
